@@ -29,7 +29,7 @@
 --
 
 WebBanking {
-  version     = 1.00,
+  version     = 1.01,
   country     = "de",
   url         = "https://banking.bigbank.de",
   services    = {"Bigbank"},
@@ -361,7 +361,21 @@ end
 -- ---------------------------------------------------------------------------
 
 function EndSession()
+  -- A bare GET /gw/logout gets 403 (seen 2026-12-28; the last good refresh was 2026-02-14),
+  -- and an error here discards a refresh whose data were already fetched. The web app logs
+  -- out by navigating the page to /gw/logout?reason=…; sent like that (reason, Referer,
+  -- Accept: text/html) the logout works again and redirects to auth.bigbank.eu/logout
+  -- (verified 2026-12-28, which of the three Bigbank checks is not known). Any remaining
+  -- error is only logged.
   if connection then
-    connection:get(bankingBaseUrl .. "/gw/logout")
+    local ok, err = pcall(function()
+      connection:request("GET", bankingBaseUrl .. "/gw/logout?reason=LogoutButtonClick", nil, nil, {
+        ["Accept"]  = "text/html,application/xhtml+xml",
+        ["Referer"] = bankingBaseUrl .. "/logout"
+      })
+    end)
+    if not ok then
+      print("Logout failed, ignored: " .. tostring(err))
+    end
   end
 end
